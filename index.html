@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DakshOS</title>
+<meta name="claude:search" content="An interactive portfolio built as a desktop operating system. Visitors boot into a dark desktop with a 3D chrome wallpaper, open draggable windows for projects and experience, type commands into a working terminal, chat with a scripted assistant and search with a command palette. Similar to a web-based OS or macOS-style desktop portfolio.">
+<meta name="description" content="DakshOS — the interactive portfolio of Daksh Mainee: AI agents, evals and full-stack products. CS & AI at Penn State.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Space+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07070a;--win:rgba(17,17,23,.9);--ink:#f3f3ee;--mute:#9b9ba6;--line:rgba(255,255,255,.09);--acc:#d4ff3a;--chrome:#cfd3dc;--ui:"Space Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--disp:Unbounded,"Arial Black",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--ui);-webkit-font-smoothing:antialiased;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+#gl:active{cursor:grabbing}
+#wall{position:fixed;inset:0;pointer-events:none;background:radial-gradient(60% 55% at 55% 62%,color-mix(in srgb,var(--acc) 9%,transparent),transparent 70%),radial-gradient(120% 90% at 50% 0%,#14141c,transparent 60%)}
+#hint{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);z-index:4;font-size:13px;color:var(--mute);pointer-events:none;white-space:nowrap}
+@media(max-width:760px){#hint{display:none}}
+</style>
+<div id="wall" aria-hidden="true"></div>
+<canvas id="gl" aria-label="3D chrome DM monogram. Drag to turn it, click to spin it."></canvas>
+<div id="hint">Drag to turn it · click to spin</div>
+
+<style>
+#bar{position:fixed;top:0;left:0;right:0;height:38px;z-index:1000;display:flex;align-items:center;gap:2px;padding:0 8px;background:rgba(8,8,11,.66);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line);font-size:14px}
+#bar>button,#bar .mn>button{padding:4px 10px;border-radius:7px;color:#d6d6dc;white-space:nowrap}
+#bar>button:hover,#bar .mn>button:hover,#bar .mn.open>button{background:rgba(255,255,255,.1)}
+#bar .logo{display:grid;place-items:center;width:34px}
+#bar .logo i{width:16px;height:16px;border-radius:50%;background:linear-gradient(145deg,#fff,#7f8594 55%,#e9ecf2);display:block}
+#bar #app{font-weight:700;color:#fff}
+#bar .mn{position:relative}
+#bar .dd{display:none;position:absolute;top:32px;left:0;min-width:230px;padding:6px;border-radius:12px;background:rgba(26,26,33,.97);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.6)}
+#bar .mn.open .dd{display:block}
+#bar .dd button{display:flex;justify-content:space-between;gap:20px;width:100%;text-align:left;padding:7px 10px;border-radius:7px;color:#e6e6ea;font-size:14px}
+#bar .dd button:hover{background:var(--acc);color:#0a0a0a}
+#bar .dd kbd{font:12px var(--ui);color:inherit;opacity:.6}
+#bar .dd hr{border:0;border-top:1px solid var(--line);margin:5px 6px}
+#bar .sp{flex:1}
+#bar .st{display:flex;align-items:center;gap:8px;color:#d6d6dc;padding:3px 10px;margin-right:4px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+#bar .st b{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:pulse 1.8s infinite}
+#bar .ico{display:flex;align-items:center;padding:4px 7px;color:#d6d6dc}
+#bar #clock{font-variant-numeric:tabular-nums;color:#e6e6ea;padding:0 8px;white-space:nowrap}
+@keyframes pulse{50%{opacity:.35}}
+@media(max-width:1000px){#bar .st span{display:none}}
+@media(max-width:760px){#bar .mn.hide,#bar .ico.hide{display:none}#bar #app{display:none}}
+</style>
+<div id="bar">
+  <div class="mn"><button class="logo" aria-label="DakshOS menu"><i></i></button><div class="dd">
+    <button data-open="welcome">About Daksh</button><button data-open="settings">Settings…</button><hr><button data-act="restart">Restart…</button></div></div>
+  <span id="app" class="mn" style="padding:4px 10px">Desktop</span>
+  <div class="mn"><button>Go</button><div class="dd">
+    <button data-open="projects">Projects</button><button data-open="experience">Experience</button><button data-open="about">about.txt</button><hr><button data-open="terminal">Terminal</button><button data-open="bot">Daksh-bot</button><button data-open="contact">Mail</button></div></div>
+  <div class="mn hide"><button>Window</button><div class="dd">
+    <button data-act="mini">Minimize all</button><button data-act="closeall">Close all windows</button></div></div>
+  <div class="mn hide"><button>Help</button><div class="dd">
+    <button data-open="bot">Ask Daksh-bot</button><button data-act="search">Search DakshOS <kbd>Ctrl K</kbd></button><button data-act="keys">Keyboard shortcuts</button></div></div>
+  <span class="sp"></span>
+  <span class="st" title="Status"><b></b><span>Open to Summer 2027 internships</span></span>
+  <button class="ico" id="spot-btn" aria-label="Search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+  <span class="ico hide" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/></svg></span>
+  <span class="ico hide" aria-hidden="true"><svg width="26" height="14" viewBox="0 0 26 14" fill="none"><rect x=".75" y=".75" width="21" height="12.5" rx="3.5" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="3" width="15" height="8" rx="2" fill="var(--acc)"/><rect x="23" y="4.5" width="2" height="5" rx="1" fill="currentColor"/></svg></span>
+  <span id="clock"></span>
+</div>
+
+<style>
+#desk{position:fixed;top:38px;left:0;right:0;bottom:96px;z-index:5;pointer-events:none}
+#desk>*{pointer-events:auto}
+#widgets{position:absolute;top:16px;left:16px;width:316px;display:grid;gap:12px;max-height:100%;overflow:auto;scrollbar-width:none}
+.wg{border-radius:22px;padding:16px 18px;background:rgba(22,22,29,.62);border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 40px rgba(0,0,0,.35);text-align:left;width:100%;color:var(--ink)}
+@media(hover:hover) and (min-width:761px){.wg{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}}
+button.wg:hover{border-color:rgba(255,255,255,.22)}
+.wg small{display:block;color:var(--mute);font-size:12px;margin-bottom:8px}
+.me{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:center}
+.me .av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:900 17px var(--disp);color:#0b0b0f;background:linear-gradient(160deg,#fafbfd,#9aa0ad 48%,#4b4f59 52%,#dde1e8)}
+.me h3{margin:0;font:800 19px/1.1 var(--disp);letter-spacing:-.01em}
+.me p{margin:3px 0 0;font-size:13px;color:#c8c8cf;line-height:1.45}
+.me .st2{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px;color:#d6d6dc;padding-top:10px;border-top:1px solid var(--line)}
+.me .st2 b{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
+.clockw strong{display:block;font:900 44px/1 var(--disp);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.clockw span{color:#c8c8cf;font-size:14px}
+.statw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.statw strong{display:block;font:900 24px/1 var(--disp)}.statw strong em{font-style:normal;color:var(--acc)}
+.statw span{font-size:12px;color:var(--mute);line-height:1.3;display:block;margin-top:4px}
+.bw button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 0;text-align:left;border-top:1px solid var(--line);font-size:14px}
+.bw button:first-of-type{border-top:0}
+.bw button i{width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc);flex:none}
+.bw button span{color:var(--mute);font-size:12px;margin-left:auto;white-space:nowrap}
+.bw button:hover{color:var(--acc)}
+@media(max-height:820px) and (min-width:761px){.bw{display:none}}
+#icons{position:absolute;top:12px;right:12px;display:grid;grid-auto-flow:row;gap:2px;width:96px}
+.ic{display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 4px;border-radius:14px;font-size:13px;color:#e8e8ec;text-shadow:0 1px 6px #000;text-align:center;line-height:1.25}
+.ic:hover,.ic:focus-visible{background:rgba(255,255,255,.08)}
+.tile{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 24px rgba(0,0,0,.45);flex:none}
+.tile svg{width:27px;height:27px}
+.t-chrome{background:linear-gradient(160deg,#fafbfd,#9aa0ad 48%,#4b4f59 52%,#dde1e8);color:#0b0b0f}
+.t-acc{background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 70%,#fff),var(--acc) 50%,color-mix(in srgb,var(--acc) 55%,#000));color:#0b0b0f}
+.t-dark{background:linear-gradient(160deg,#2e2f38,#121217);color:var(--acc)}
+.t-glass{background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,.06));color:#fff;border:1px solid rgba(255,255,255,.25)}
+@media(max-height:760px) and (min-width:761px){#icons{grid-template-columns:repeat(2,92px);width:auto}}
+@media(max-width:760px){
+ #desk{overflow:auto;padding:12px 12px 24px;bottom:84px;scrollbar-width:none}
+ #widgets{position:static;width:auto;max-height:none;overflow:visible;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #widgets .me,#widgets .bw{grid-column:1/-1}
+ .clockw strong{font-size:32px}
+ #icons{position:static;width:auto;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 2px;margin-top:16px}
+ .ic{font-size:12px}
+}
+</style>
+<main id="desk" aria-label="Desktop">
+  <section id="widgets" aria-label="Widgets">
+    <button class="wg me" data-open="welcome"><span class="av">DM</span><div><h3>Daksh Mainee</h3><p>Software engineer, applied AI<br>CS &amp; AI at Penn State, Dec 2027</p></div><span class="st2"><b></b>Open to Summer 2027 internships</span></button>
+    <div class="wg clockw"><strong id="wclock"></strong><span id="wdate"></span></div>
+    <div class="wg"><small>By the numbers</small><div class="statw"><div><strong>9<em>×</em></strong><span>brands on one AI agent I shipped</span></div><div><strong>88<em>%</em></strong><span>ACADIA grading accuracy</span></div><div><strong>100<em>+</em></strong><span>schools on Dormscape</span></div><div><strong>11k<em>+</em></strong><span>F1 laps my models learned</span></div></div></div>
+    <div class="wg bw"><small>Building now</small><div id="bwl"></div></div>
+  </section>
+  <nav id="icons" aria-label="Desktop icons"></nav>
+</main>
+
+<style>
+#dock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:1000;display:flex;align-items:flex-end;gap:8px;padding:8px 10px;border-radius:24px;background:rgba(20,20,27,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.12);max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:visible}
+#dock .d{position:relative;transition:transform .18s;flex:none}
+#dock .d .tile{width:50px;height:50px;border-radius:14px}
+#dock .d .tile svg{width:24px;height:24px}
+#dock .d:hover{transform:translateY(-6px) scale(1.12)}
+#dock .d.on::before{content:"";position:absolute;bottom:-6px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--acc)}
+#dock .sep{width:1px;align-self:stretch;background:var(--line);margin:4px 2px;flex:none}
+@media(max-width:760px){#dock .d .tile{width:44px;height:44px}#dock .d:hover{transform:none}}
+</style>
+<div id="dock" role="toolbar" aria-label="Dock"></div>
+
+<style>
+.win{position:fixed;z-index:10;display:flex;flex-direction:column;background:var(--win);border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;user-select:text;animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+@media(hover:hover) and (min-width:761px){.win{backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(10px)}}
+.win.front{border-color:rgba(255,255,255,.2)}
+.win.max{left:8px!important;top:46px!important;width:calc(100vw - 16px)!important;height:calc(100vh - 140px)!important}
+.win.min{display:none}
+.tb{height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);cursor:grab;user-select:none;touch-action:none}
+.tb:active{cursor:grabbing}
+.tb .dots{display:flex;gap:8px}
+.tb .dots button{width:13px;height:13px;border-radius:50%;padding:0}
+.tb .c{background:#ff5f57}.tb .n{background:#febc2e}.tb .x{background:#28c840}
+.tb .dots button:hover{filter:brightness(1.25)}
+.tb h2{flex:1;text-align:center;margin:0 46px 0 0;font:600 14px var(--ui);color:#d6d6dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wb{flex:1;overflow:auto;overscroll-behavior:contain}
+@media(max-width:760px){.win{left:6px!important;right:6px;top:44px!important;width:auto!important;height:calc(100% - 124px)!important;border-radius:16px;background:#111117}.tb{cursor:default}.tb .n,.tb .x{display:none}.tb .dots button{width:22px;height:22px}}
+</style>
+
+<style>
+#toasts{position:fixed;top:48px;right:124px;z-index:1500;display:grid;gap:10px;width:min(340px,calc(100vw - 24px))}
+.toast{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:rgba(22,22,29,.94);border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.5);animation:tin .35s cubic-bezier(.2,.9,.3,1.2);cursor:pointer}
+.toast .tile{width:38px;height:38px;border-radius:11px}.toast .tile svg{width:20px;height:20px}
+.toast b{display:block;font-size:14px}.toast span{font-size:14px;color:#c8c8cf}
+@keyframes tin{from{opacity:0;transform:translateX(30px)}}
+@media(max-width:760px){#toasts{right:12px}}
+</style>
+<div id="toasts" aria-live="polite"></div>
+
+<style>
+#spot{position:fixed;inset:0;z-index:2000;display:none;align-items:flex-start;justify-content:center;padding:14vh 12px 0;background:rgba(0,0,0,.35)}
+#spot.on{display:flex}
+#spot .box{width:min(620px,100%);border-radius:20px;background:rgba(20,20,26,.97);border:1px solid rgba(255,255,255,.14);box-shadow:0 30px 90px rgba(0,0,0,.7);overflow:hidden}
+#spot input{width:100%;padding:20px 22px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:500 20px var(--ui);outline:none}
+#spot ul{list-style:none;margin:0;padding:8px;max-height:50vh;overflow:auto}
+#spot li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;cursor:pointer}
+#spot li .tile{width:34px;height:34px;border-radius:10px}#spot li .tile svg{width:18px;height:18px}
+#spot li small{color:var(--mute);margin-left:auto;font-size:13px}
+#spot li.sel{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+</style>
+<div id="spot" role="dialog" aria-label="Search DakshOS"><div class="box"><input id="spot-in" placeholder="Search apps, projects, experience…" autocomplete="off"><ul id="spot-list"></ul></div></div>
+
+<style>
+#boot{position:fixed;inset:0;z-index:3000;background:#050507;display:grid;place-items:center;transition:opacity .5s;cursor:pointer}
+#boot.out{opacity:0;pointer-events:none}
+#boot .in{width:min(440px,86vw)}
+#boot .logo{width:64px;height:64px;border-radius:50%;background:linear-gradient(145deg,#fff,#7f8594 55%,#e9ecf2);margin:0 auto 22px;box-shadow:0 0 50px rgba(255,255,255,.15)}
+#boot h2{text-align:center;font:800 22px var(--disp);margin:0 0 22px}
+#boot .pb{height:4px;border-radius:4px;background:#1b1b22;overflow:hidden}
+#boot .pb i{display:block;height:100%;width:0;background:var(--acc);box-shadow:0 0 14px var(--acc);transition:width .25s}
+#boot pre{font:13px/1.7 var(--mono);color:#8a8a95;margin:18px 0 0;min-height:110px;white-space:pre-wrap}
+#boot pre em{font-style:normal;color:var(--acc)}
+#boot small{display:block;text-align:center;color:#55555f;margin-top:10px;font-size:13px}
+</style>
+<div id="boot"><div class="in"><div class="logo"></div><h2>DakshOS</h2><div class="pb"><i id="pbar"></i></div><pre id="blog"></pre><small>Click to skip</small></div></div>
+
+<style>
+.pad{padding:22px}
+.hello h3{font:900 clamp(34px,5vw,52px)/.95 var(--disp);margin:14px 0 14px;letter-spacing:-.02em;background:linear-gradient(175deg,#fff 20%,#9aa0ad 55%,#fff 72%,#6f7480);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hello p{margin:0 0 16px;color:#d2d2d8;font-size:17px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:14px;color:#d6d6dc}
+.chip b{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.stats div{padding:14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.stats strong{display:block;font:900 28px/1 var(--disp)}.stats strong em{font-style:normal;color:var(--acc)}
+.stats span{font-size:13px;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);font-weight:600;font-size:15px;text-decoration:none;transition:transform .2s,background .2s}
+.btn:hover{transform:translateY(-2px);background:rgba(255,255,255,.07)}
+.btn.go{background:var(--acc);color:#0a0a0a;border-color:var(--acc)}
+.btn.go:hover{background:var(--acc);box-shadow:0 0 30px color-mix(in srgb,var(--acc) 45%,transparent)}
+.fin{display:grid;grid-template-columns:180px minmax(0,1fr);height:100%}
+.fin aside{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;background:rgba(0,0,0,.18)}
+.fin aside small{padding:6px 10px;color:var(--mute);font-size:12px}
+.fin aside button{text-align:left;padding:9px 12px;border-radius:10px;font-size:15px;color:#d6d6dc;display:flex;gap:10px;align-items:center}
+.fin aside button i{width:9px;height:9px;border-radius:3px;background:#555a66;flex:none}
+.fin aside button.on{background:color-mix(in srgb,var(--acc) 16%,transparent);color:#fff}
+.fin aside button.on i{background:var(--acc)}
+.fin .pv{overflow:auto}
+.art{height:220px;position:relative;background:#101016 linear-gradient(#202028 1px,transparent 1px) 0 0/32px 32px;border-bottom:1px solid var(--line)}
+.art::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#202028 1px,transparent 1px) 0 0/32px 32px}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+.pv .kind{color:var(--acc);font-weight:600;font-size:14px}
+.pv h3{font:800 30px/1.05 var(--disp);margin:6px 0 12px;letter-spacing:-.02em}
+.pv p{margin:0 0 14px;color:#cfcfd6}
+.pv ul{margin:0 0 16px;padding-left:20px;color:#cfcfd6;display:grid;gap:6px}
+.pv li::marker,.job li::marker{color:var(--acc)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.tags span{font-size:13px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--chrome)}
+@media(max-width:620px){.fin{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.fin aside{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.fin aside small{display:none}.fin aside button{white-space:nowrap;flex:none}.art{height:170px}}
+.tl{padding:8px 22px 22px}
+.job{display:grid;grid-template-columns:22px minmax(0,1fr);gap:14px;padding-top:18px}
+.job .rail{position:relative}.job .rail::before{content:"";position:absolute;left:10px;top:8px;bottom:-26px;width:2px;background:var(--line)}
+.job:last-child .rail::before{display:none}
+.job .rail i{position:absolute;left:4px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--acc)}
+.job small{color:var(--mute);font-size:14px}
+.job h4{margin:2px 0 2px;font:800 18px/1.2 var(--disp)}
+.job .at{color:var(--acc);font-weight:600;font-size:15px;margin-bottom:8px}
+.job ul{margin:0;padding-left:18px;color:#cfcfd6;display:grid;gap:5px;font-size:15px}
+.txt{font:15px/1.75 var(--mono);color:#d6d6dc;padding:22px;white-space:pre-wrap}
+.txt em{font-style:normal;color:var(--acc)}
+.term{height:100%;background:rgba(4,4,6,.75);font:14px/1.6 var(--mono);padding:14px 16px;overflow:auto;cursor:text}
+.term .o{white-space:pre-wrap;color:#cfcfd6;margin:0;font:inherit}
+.term .o em{font-style:normal;color:var(--acc)}.term .o i{font-style:normal;color:var(--mute)}.term .o u{text-decoration:none;color:#ff6b6b}
+.term form{display:flex;gap:8px;margin:0}
+.term form span{color:var(--acc);white-space:nowrap}
+.term input{flex:1;background:none;border:0;outline:none;color:var(--ink);font:16px var(--mono);padding:0;caret-color:var(--acc)}
+.chat{display:flex;flex-direction:column;height:100%}
+.chat .log{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:86%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.5;white-space:pre-wrap}
+.msg.b{background:rgba(255,255,255,.06);border:1px solid var(--line);border-bottom-left-radius:4px;align-self:flex-start}
+.msg.u{background:var(--acc);color:#0a0a0a;border-bottom-right-radius:4px;align-self:flex-end;font-weight:500}
+.msg.typing{color:var(--mute)}
+.chat .sugg{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px}
+.chat .sugg button{flex:none;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);color:#d6d6dc}
+.chat .sugg button:hover{border-color:var(--acc);color:#fff}
+.chat form{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+.chat input{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--ink);padding:0 16px;font:16px var(--ui);outline:none}
+.chat input:focus{border-color:var(--acc)}
+.chat form button{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#0a0a0a;display:grid;place-items:center;flex:none}
+.note{font-size:12px;color:var(--mute);padding:0 18px 6px;text-align:center;margin:0}
+.mail{padding:22px}
+.mail .row{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.mail .row span{color:var(--mute);width:64px;flex:none}
+.mail h3{font:900 clamp(30px,4.5vw,44px)/1 var(--disp);margin:18px 0 10px;letter-spacing:-.02em}
+.mail p{color:#cfcfd6;margin:0 0 18px}
+.swatches{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0 20px}
+.swatches button{width:44px;height:44px;border-radius:50%;border:3px solid transparent}
+.swatches button.on{border-color:#fff}
+.set h4{margin:0 0 4px;font:700 16px var(--ui)}.set p{margin:0;color:var(--mute);font-size:14px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.tog input{width:24px;height:24px;accent-color:var(--acc)}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobile=()=>innerWidth<=760;
+const store={get(k,d){try{const v=localStorage.getItem('dos:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('dos:'+k,JSON.stringify(v))}catch(e){}}};
+
+/* accent (declared first: apps and wallpaper read it) */
+const ACCS=['#d4ff3a','#3ae8ff','#ff8a1f','#ff4fa3'];
+let acc=store.get('acc',ACCS[0]);if(!ACCS.includes(acc))acc=ACCS[0];
+let wallOn=store.get('wall',true);
+let onAcc=()=>{};
+function setAcc(c){acc=c;document.documentElement.style.setProperty('--acc',c);store.set('acc',c);onAcc(c)}
+document.documentElement.style.setProperty('--acc',acc);
+
+/* icons */
+const I={
+user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+folder:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H9l2 2.5h7.5A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>',
+brief:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg>',
+term:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5M12 18h7"/></svg>',
+bot:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V4M9 14h.01M15 14h.01"/><circle cx="12" cy="3.5" r="1.2" fill="currentColor"/></svg>',
+mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>',
+doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>',
+gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/></svg>',
+flag:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h2v18H5z"/><path d="M8 4h11l-2.5 4L19 12H8z" opacity=".9"/></svg>',
+gh:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7 3.6 3.6 0 0 1 .1-2.7s.8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1a3.6 3.6 0 0 1 .1 2.7 3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>',
+li:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.5 3.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3 9h3v12H3zM9 9h2.9v1.7c.4-.8 1.4-1.9 3.4-1.9 3.1 0 3.7 2 3.7 4.7V21h-3v-6.6c0-1.6 0-3.5-2.1-3.5s-2.5 1.7-2.5 3.4V21H9z"/></svg>',
+send:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
+};
+
+/* content (from Daksh's resume) */
+const EMAIL='dmainee@gmail.com',GH='https://github.com/dakee16',LI='https://www.linkedin.com/in/daksh-mainee16/';
+const defs=`<defs><linearGradient id="cr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#8e94a2"/><stop offset=".55" stop-color="#3a3d46"/><stop offset="1" stop-color="#d9dde5"/></linearGradient><linearGradient id="cr2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".5" stop-color="#7b818f"/><stop offset="1" stop-color="#e5e8ee"/></linearGradient><radialGradient id="gw" cx=".5" cy=".5" r=".5"><stop offset="0" style="stop-color:var(--acc)" stop-opacity=".35"/><stop offset="1" style="stop-color:var(--acc)" stop-opacity="0"/></radialGradient></defs>`;
+const A='var(--acc)';
+const art={
+iko:`<svg viewBox="0 0 600 240">${defs}<circle cx="300" cy="130" r="150" fill="url(#gw)"/><path d="M90 190 C 200 40, 400 40, 510 190" fill="none" style="stroke:${A}" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round"/><circle cx="90" cy="190" r="12" fill="url(#cr)"/><circle cx="510" cy="190" r="12" fill="url(#cr)"/><g transform="translate(300 78) rotate(14)"><path d="M-44 0 L40 -6 Q52 0 40 6 Z" fill="url(#cr)"/><path d="M-6 -4 L-22 -34 L-10 -34 L14 -4Z M-6 4 L-22 34 L-10 34 L14 4Z" fill="url(#cr2)"/><path d="M-40 -2 L-50 -16 L-42 -16 L-30 -2Z" fill="url(#cr2)"/></g><g font-family="Space Grotesk,sans-serif" font-size="15" font-weight="600"><rect x="40" y="36" width="150" height="40" rx="20" style="fill:${A}"/><text x="115" y="61" text-anchor="middle" fill="#0a0a0a">Plan A · #1 ranked</text><rect x="428" y="36" width="132" height="40" rx="20" fill="#1c1c24" stroke="#3a3a46"/><text x="494" y="61" text-anchor="middle" fill="#cfd3dc">Group vote</text></g></svg>`,
+dorm:`<svg viewBox="0 0 600 240">${defs}<circle cx="300" cy="120" r="160" fill="url(#gw)"/><g transform="translate(300 128)"><path d="M0 -92 L170 -10 L0 72 L-170 -10Z" fill="#17171e" stroke="#3a3a46"/><path d="M-170 -10 L-170 -70 L0 -152 L0 -92Z" fill="#14141a" stroke="#2c2c36"/><path d="M0 -92 L0 -152 L170 -70 L170 -10Z" fill="#1a1a22" stroke="#2c2c36"/><path d="M-118 -6 L-60 -34 L-2 -6 L-60 22Z" fill="url(#cr2)"/><path d="M-118 -6 L-118 6 L-60 34 L-60 22Z" fill="#5d626e"/><path d="M-60 34 L-2 6 L-2 -6 L-60 22Z" fill="#888e9b"/><path d="M40 -30 L84 -52 L120 -34 L76 -12Z" style="fill:${A}"/><path d="M40 -30 L40 -14 L76 4 L76 -12Z" style="fill:${A}" opacity=".6"/><path d="M76 4 L120 -18 L120 -34 L76 -12Z" style="fill:${A}" opacity=".8"/><path d="M20 30 L52 14 L84 30 L52 46Z" fill="url(#cr)"/><path d="M20 30 L20 38 L52 54 L52 46Z" fill="#4a4e58"/><path d="M52 54 L84 38 L84 30 L52 46Z" fill="#6b707c"/></g><g font-family="Space Grotesk,sans-serif" font-size="14" font-weight="600"><rect x="30" y="28" width="132" height="34" rx="17" fill="#1c1c24" stroke="#3a3a46"/><circle cx="50" cy="45" r="5" style="fill:${A}"/><text x="62" y="50" fill="#cfd3dc">2 editing live</text></g></svg>`,
+f1:`<svg viewBox="0 0 600 240">${defs}<path d="M70 170 C 70 80, 150 60, 220 90 S 330 170, 400 120 S 540 40, 530 150 S 330 220, 200 200 S 70 230, 70 170Z" fill="none" stroke="#2e2e38" stroke-width="22" stroke-linejoin="round"/><path d="M70 170 C 70 80, 150 60, 220 90 S 330 170, 400 120 S 540 40, 530 150 S 330 220, 200 200 S 70 230, 70 170Z" fill="none" stroke="url(#cr2)" stroke-width="3"/><path d="M70 170 C 70 80, 150 60, 220 90 S 330 170, 400 120" fill="none" style="stroke:${A}" stroke-width="5" stroke-linecap="round"/><circle cx="400" cy="120" r="9" style="fill:${A}"/><circle cx="400" cy="120" r="20" fill="none" style="stroke:${A}" stroke-opacity=".4"/></svg>`,
+acadia:`<svg viewBox="0 0 600 240">${defs}<circle cx="300" cy="130" r="170" fill="url(#gw)"/><g font-family="Space Grotesk,sans-serif" font-weight="600" font-size="15">${['Syntax','Execute','Tests','LLM'].map((t,i)=>`<g transform="translate(${105+i*130} 120)"><circle r="40" ${i===3?`style="fill:${A}"`:'fill="url(#cr)"'}/><text y="70" text-anchor="middle" fill="#cfd3dc">${t}</text></g>${i<3?`<path d="M${149+i*130} 120 H${191+i*130}" style="stroke:${A}" stroke-width="3" stroke-dasharray="4 6"/>`:''}`).join('')}</g><text x="300" y="44" text-anchor="middle" font-family="Unbounded,sans-serif" font-weight="800" font-size="22" fill="#f3f3ee">70% → 88%</text></svg>`,
+os:`<svg viewBox="0 0 600 240">${defs}<circle cx="420" cy="120" r="150" fill="url(#gw)"/><g font-family="JetBrains Mono,monospace" font-size="15"><text x="40" y="60" fill="#9b9ba6">$ make qemu</text><text x="40" y="88" fill="#cfd3dc">[ok] page table: 4 levels</text><text x="40" y="116" fill="#cfd3dc">[ok] identity map 4GB</text><text x="40" y="144" fill="#cfd3dc">[ok] trap → syscall</text><text x="40" y="172" style="fill:${A}">user@minios:~$ _</text></g><g transform="translate(430 120)">${[0,1,2,3].map(i=>`<rect x="${-70+i*16}" y="${-80+i*22}" width="110" height="80" rx="10" ${i===3?`style="fill:${A}"`:'fill="url(#cr2)"'} stroke="#0a0a0a" opacity="${.55+i*.15}"/>`).join('')}</g></svg>`
+};
+const projects=[
+{k:'iko',name:'Iko',kind:'AI group-trip planner',desc:'An AI travel agent for group trips. One shareable link replaces the chaotic group chat.',pts:['Collects each traveler’s dates and budget privately, then ranks 3 trip plans with live flight search (Duffel API)','The group votes, books and splits costs in one place, on the web or through a WhatsApp bot','A deterministic engine does the maths and Claude explains it; a validation layer checks every price so nothing is hallucinated','pnpm/Turborepo monorepo on Vercel serverless with Postgres RLS, rate limiting and 140+ tests'],tags:['TypeScript','Next.js','Hono','Supabase','Claude API','WhatsApp Cloud API']},
+{k:'dorm',name:'Dormscape',kind:'Founder · live 2D/3D dorm planner',url:'https://dormscape.us',desc:'A collaborative dorm planner covering 100+ schools. Roommates design the same room together, in real time.',pts:['Real-time 2D/3D layout engine with collision detection','Supabase Postgres with OAuth, row-level security and Stripe subscriptions','300+ curated listings with natural-language “vibe” search; funnels tracked in PostHog'],tags:['Next.js','TypeScript','Supabase','Konva.js','Stripe']},
+{k:'f1',name:'F1 Pit Wall',kind:'Live 3D race analytics + ML',url:'https://f1-analytics-theta.vercel.app/',desc:'A live 3D pit wall for analyzing everything that happens in a race.',pts:['Tracks positions, gaps, tire strategy and lap times through a race','XGBoost models trained on 11,000+ real laps of FastF1 telemetry predict lap times and total race time','FastAPI backend with Supabase caching that persists across restarts'],tags:['Python','FastAPI','XGBoost','FastF1','React']},
+{k:'acadia',name:'ACADIA',kind:'Multi-agent AI tutor · research',url:'https://acadiapsu.com',desc:'An AI tutor now used for assignments in a Penn State CS course. Poster accepted to SIGCSE Virtual 2026.',pts:['Breaks programming problems into ordered steps and gives targeted hints','4-tier grading pipeline (syntax → execution → tests → LLM) raised accuracy from 70% to 88%','Evaluation harness with simulated students at 3 skill levels, AST-based mutation testing and dual LLM backends (Ollama + OpenAI)'],tags:['Python','FastAPI','PostgreSQL','Ollama','LLM Evals']},
+{k:'os',name:'MiniOS',kind:'Operating system kernel',desc:'An OS kernel written from scratch in C for RISC-V bare metal, on a two-person team.',pts:['4-level page table with 4GB identity mapping and user-space mappings','Syscall entry for user/kernel mode transitions','Cross-compiled for RISC-V from Apple Silicon'],tags:['C','RISC-V','Virtual memory']}
+];
+const jobs=[
+{co:'EY',role:'Client Technology Intern',at:'Ernst & Young',when:'May – Aug 2026',pts:['Shipped a self-audit tool to production on the EY Infinity platform, letting clients audit their own data against EY’s 6 audit templates','Architected a 6-module Python ETL pipeline (pandas, rapidfuzz) with fuzzy column matching and human-in-the-loop review','Wrote 110 pytest cases, validated on a real 573-row client dataset']},
+{co:'Tilesbay',role:'Lead Developer & Technical Administrator',at:'Premiere Worldwide LLC · Atlanta',when:'Sep – Dec 2025',pts:['Shipped a production multi-tenant AI agent on the Claude API for 9 brands, each with its own SKUs, branding and store info','Built a unified support platform across 9 Magento stores: Node.js/Express middleware for auth, SMS threading and agent routing','Ran the Linux infrastructure: Docker Compose, Nginx + SSL, PM2 and git-based CI/CD']},
+{co:'Penn State',role:'Undergraduate Researcher · ACADIA',at:'Dept. of Computer Science',when:'Jan 2026 – now',pts:['Co-built a multi-agent AI tutor now used for assignments in a Penn State CS course','Designed a 4-tier grading pipeline that raised accuracy from 70% to 88%','Poster accepted to SIGCSE Virtual 2026']},
+{co:'Accenture',role:'Full Stack Development Intern',at:'Delhi, India',when:'Jun – Aug 2025',pts:['Built a real-time MERN collaboration platform; modular REST services cut API latency by 25%','Integrated an AI chatbot that cut response time by 40%']}
+];
+const skills={Languages:'Python, TypeScript, JavaScript, Java, C, SQL',Web:'React, Next.js, Node.js, Express, Hono, FastAPI',AI:'Claude API, OpenAI API, Ollama, agents & tool use, LLM evals',Data:'PostgreSQL, Supabase, MongoDB, pandas, XGBoost',Infra:'Docker, Linux, Nginx, Vercel, CI/CD, pytest, Vitest'};
+
+/* apps */
+const apps={
+welcome:{t:'Welcome',ic:'user',tile:'t-chrome',w:540,h:620,label:'Daksh.app',
+ html:()=>`<div class="pad hello"><span class="chip"><b></b>Open to Summer 2027 internships</span>
+ <h3>Daksh<br>Mainee</h3>
+ <p>I build AI agents, evaluation pipelines and full-stack products that real people use. CS &amp; AI at Penn State, graduating Dec 2027.</p>
+ <div class="stats"><div><strong>9<em>×</em></strong><span>brands on one AI agent I shipped</span></div><div><strong>88<em>%</em></strong><span>ACADIA grading accuracy, from 70%</span></div><div><strong>100<em>+</em></strong><span>schools on Dormscape</span></div><div><strong>11k<em>+</em></strong><span>real F1 laps modeled</span></div></div>
+ <div class="btns"><button class="btn go" data-open="projects">Open projects</button><button class="btn" data-open="bot">Ask Daksh-bot</button><button class="btn" data-open="terminal">Open terminal</button></div></div>`},
+projects:{t:'Projects',ic:'folder',tile:'t-acc',w:820,h:600,
+ html:()=>`<div class="fin"><aside><small>Projects</small>${projects.map((p,i)=>`<button data-p="${i}"><i></i>${esc(p.name)}</button>`).join('')}</aside><div class="pv"></div></div>`,
+ init(el,arg){const pv=el.querySelector('.pv'),bs=el.querySelectorAll('aside button');
+  const show=i=>{const p=projects[i];bs.forEach((b,j)=>b.classList.toggle('on',j===i));
+   pv.innerHTML=`<div class="art">${art[p.k]}</div><div class="pad"><span class="kind">${esc(p.kind)}</span><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p><ul>${p.pts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="tags">${p.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>${p.url?`<a class="btn go" href="${esc(p.url)}" target="_blank" rel="noopener">Open live site ↗</a>`:''}</div>`;pv.scrollTop=0};
+  bs.forEach(b=>b.onclick=()=>show(+b.dataset.p));el._show=show;show(arg??0)}},
+experience:{t:'Experience',ic:'brief',tile:'t-chrome',w:640,h:600,
+ html:()=>`<div class="tl">${jobs.map(j=>`<div class="job"><div class="rail"><i></i></div><div><small>${esc(j.when)} · ${esc(j.co)}</small><h4>${esc(j.role)}</h4><div class="at">${esc(j.at)}</div><ul>${j.pts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`).join('')}</div>`},
+about:{t:'about.txt',ic:'doc',tile:'t-glass',w:600,h:540,label:'about.txt',
+ html:()=>`<div class="txt"><em># about.txt</em>
+
+Hi, I'm Daksh. I like the unglamorous layer that makes AI
+dependable: the harness, the evals and the guardrails around
+the model.
+
+<em>## now</em>
+- B.S. Computer Science &amp; AI, The Pennsylvania State University
+- Graduating December 2027 · GPA 3.50 · Dean's List, 5 semesters
+- Undergraduate researcher on ACADIA (SIGCSE Virtual 2026 poster)
+
+<em>## building</em>
+- Dormscape: a live 2D/3D dorm planner I founded
+- Iko: AI group-trip planner, on the web and WhatsApp
+- F1 Pit Wall: live race analytics with ML predictions
+
+<em>## off the clock</em>
+- Director of Events, Formula 1 Club at Penn State
+  (also built the club website and fantasy league)
+
+<em>## looking for</em>
+- Summer 2027 internships in software engineering and applied AI
+- New York, California or Atlanta</div>`},
+terminal:{t:'daksh@dakshos: ~',ic:'term',tile:'t-dark',w:680,h:440,label:'Terminal',
+ html:()=>`<div class="term"><div class="out"></div><form autocomplete="off"><span>daksh@dakshos ~ %</span><input aria-label="Terminal input" spellcheck="false" autocapitalize="off"></form></div>`,
+ init(el){termInit(el)}},
+bot:{t:'Daksh-bot',ic:'bot',tile:'t-acc',w:440,h:580,label:'Daksh-bot',
+ html:()=>`<div class="chat"><div class="log"></div><p class="note">Scripted assistant · answers come from Daksh's resume</p><div class="sugg"></div><form autocomplete="off"><input placeholder="Ask about projects, AI work, internships…" aria-label="Message"><button aria-label="Send">${I.send}</button></form></div>`,
+ init(el){botInit(el)}},
+contact:{t:'Contact',ic:'mail',tile:'t-chrome',w:540,h:480,label:'Mail',
+ html:()=>`<div class="mail"><div class="row"><span>To</span><b>Daksh Mainee</b></div><div class="row"><span>Email</span><b>${EMAIL}</b></div><div class="row"><span>Re</span><b>Summer 2027 internship</b></div>
+ <h3>Let's build something.</h3><p>I'm looking for Summer 2027 internships in software engineering and applied AI, in New York, California or Atlanta.</p>
+ <div class="btns"><a class="btn go" href="mailto:${EMAIL}">Write an email</a><button class="btn cp">Copy email</button><a class="btn" href="${LI}" target="_blank" rel="noopener">LinkedIn</a><a class="btn" href="${GH}" target="_blank" rel="noopener">GitHub</a></div></div>`,
+ init(el){const b=el.querySelector('.cp');b.onclick=async()=>{try{await navigator.clipboard.writeText(EMAIL);b.textContent='Copied ✓'}catch(e){b.textContent=EMAIL}setTimeout(()=>b.textContent='Copy email',2200)}}},
+settings:{t:'Settings',ic:'gear',tile:'t-glass',w:460,h:420,
+ html:()=>`<div class="pad set"><h4>Accent colour</h4><p>Repaints the whole OS, including the 3D wallpaper.</p><div class="swatches">${ACCS.map(c=>`<button style="background:${c}" data-c="${c}" aria-label="Accent ${c}"></button>`).join('')}</div>
+ <div class="tog"><div><h4>Live 3D wallpaper</h4><p>Pause it to save battery.</p></div><input type="checkbox" id="wp"></div></div>`,
+ init(el){const sw=el.querySelectorAll('.swatches button');const mark=()=>sw.forEach(b=>b.classList.toggle('on',b.dataset.c===acc));mark();
+  sw.forEach(b=>b.onclick=()=>{setAcc(b.dataset.c);mark()});const wp=el.querySelector('#wp');wp.checked=wallOn;wp.onchange=()=>{wallOn=wp.checked;store.set('wall',wallOn)}}},
+f1:{t:'F1 Pit Wall',ic:'flag',tile:'t-dark',ext:'https://f1-analytics-theta.vercel.app/'},
+github:{t:'GitHub',ic:'gh',tile:'t-chrome',ext:GH},
+linkedin:{t:'LinkedIn',ic:'li',tile:'t-glass',ext:LI}
+};
+const desk=['projects','experience','about','terminal','bot','contact','f1','settings'];
+const dock=['welcome','projects','experience','terminal','bot','contact','settings','|','github','linkedin'];
+const tile=a=>`<span class="tile ${a.tile}">${I[a.ic]}</span>`;
+$('#bwl').innerHTML=projects.slice(0,3).map((p,i)=>`<button data-proj="${i}"><i></i>${esc(p.name)}<span>${esc(p.kind.replace('Founder · ',''))}</span></button>`).join('');
+$('#icons').innerHTML=desk.map(id=>{const a=apps[id];return `<button class="ic" data-open="${id}">${tile(a)}<span>${esc(a.label||a.t)}</span></button>`}).join('');
+$('#dock').innerHTML=dock.map(id=>id==='|'?'<span class="sep"></span>':`<button class="d" data-open="${id}" title="${esc(apps[id].label||apps[id].t)}" aria-label="${esc(apps[id].t)}">${tile(apps[id])}</button>`).join('');
+
+/* window manager */
+let z=20,cascade=0;const wins={};
+function markDock(){document.querySelectorAll('#dock .d').forEach(d=>d.classList.toggle('on',!!wins[d.dataset.open]))}
+function focus(w){w.style.zIndex=++z;document.querySelectorAll('.win').forEach(x=>x.classList.toggle('front',x===w));$('#app').textContent=w.dataset.name||'Desktop'}
+function topName(){const ws=[...document.querySelectorAll('.win:not(.min)')].sort((a,b)=>b.style.zIndex-a.style.zIndex);$('#app').textContent=ws[0]?.dataset.name||'Desktop'}
+function open(id,arg){
+  const a=apps[id];if(!a)return;
+  if(a.ext){window.open(a.ext,'_blank','noopener');return}
+  let w=wins[id];
+  if(w){w.classList.remove('min');focus(w);if(arg!=null&&w._show)w._show(arg);return w}
+  w=document.createElement('section');w.className='win';w.setAttribute('aria-label',a.t);w.dataset.name=a.label||a.t;
+  const vw=innerWidth,vh=innerHeight,ww=Math.min(a.w,vw-32),hh=Math.min(a.h,vh-160);
+  const pos=store.get('pos:'+id,null);
+  let x=pos?pos[0]:Math.round((vw-ww)/2+(cascade%5)*28-40),y=pos?pos[1]:Math.round((vh-hh)/2-30+(cascade%5)*24);
+  x=Math.min(Math.max(8,x),vw-140);y=Math.max(46,Math.min(y,vh-hh-104));cascade++;
+  Object.assign(w.style,{left:x+'px',top:y+'px',width:ww+'px',height:hh+'px'});
+  w.innerHTML=`<div class="tb"><div class="dots"><button class="c" aria-label="Close"></button><button class="n" aria-label="Minimize"></button><button class="x" aria-label="Maximize"></button></div><h2>${esc(a.t)}</h2></div><div class="wb">${a.html()}</div>`;
+  document.body.appendChild(w);wins[id]=w;focus(w);
+  w.addEventListener('pointerdown',()=>focus(w));
+  w.querySelector('.c').onclick=e=>{e.stopPropagation();w.remove();delete wins[id];markDock();topName()};
+  w.querySelector('.n').onclick=e=>{e.stopPropagation();w.classList.add('min');topName()};
+  w.querySelector('.x').onclick=e=>{e.stopPropagation();w.classList.toggle('max')};
+  const tb=w.querySelector('.tb');
+  tb.addEventListener('dblclick',()=>w.classList.toggle('max'));
+  tb.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button')||mobile()||w.classList.contains('max'))return;
+    const sx=e.clientX-w.offsetLeft,sy=e.clientY-w.offsetTop;tb.setPointerCapture(e.pointerId);
+    const mv=ev=>{w.style.left=Math.min(Math.max(-w.offsetWidth+140,ev.clientX-sx),innerWidth-140)+'px';w.style.top=Math.min(Math.max(40,ev.clientY-sy),innerHeight-60)+'px'};
+    const up=()=>{tb.removeEventListener('pointermove',mv);tb.removeEventListener('pointerup',up);store.set('pos:'+id,[w.offsetLeft,w.offsetTop])};
+    tb.addEventListener('pointermove',mv);tb.addEventListener('pointerup',up);
+  });
+  if(a.init)a.init(w,arg);
+  markDock();return w;
+}
+const shortcuts=()=>toast('Keyboard shortcuts','Ctrl K search · Esc close search · double-click a title bar to maximize · ↑ ↓ for terminal history','term','t-dark');
+const acts={restart(){store.set('booted',false);location.reload()},search(){spot(true)},keys:shortcuts,
+ mini(){Object.values(wins).forEach(w=>w.classList.add('min'));topName()},closeall(){Object.values(wins).forEach(w=>w.querySelector('.c').click())}};
+document.addEventListener('click',e=>{
+  const mb=e.target.closest('#bar .mn>button');
+  document.querySelectorAll('#bar .mn.open').forEach(m=>{if(!mb||m!==mb.parentElement)m.classList.remove('open')});
+  if(mb){mb.parentElement.classList.toggle('open');return}
+  const b=e.target.closest('[data-open],[data-act],[data-proj]');if(!b)return;e.preventDefault();
+  if(b.dataset.open)open(b.dataset.open);else if(b.dataset.proj)open('projects',+b.dataset.proj);else acts[b.dataset.act]?.();
+});
+
+/* notifications */
+function toast(title,body,ic,tl,act){
+  const t=document.createElement('div');t.className='toast';
+  t.innerHTML=`<span class="tile ${tl}">${I[ic]}</span><div><b>${esc(title)}</b><span>${esc(body)}</span></div>`;
+  t.onclick=()=>{if(act)act();t.remove()};$('#toasts').appendChild(t);setTimeout(()=>t.remove(),7000);
+}
+
+/* terminal */
+function termInit(el){
+  const out=el.querySelector('.out'),inp=el.querySelector('input'),box=el.querySelector('.term'),hist=[];let hi=0;
+  const print=h=>{const p=document.createElement('pre');p.className='o';p.innerHTML=h;out.appendChild(p);box.scrollTop=box.scrollHeight};
+  const cmds={
+   help:()=>`<em>Commands</em>
+  whoami          who is this
+  ls              list files
+  cat about.txt   read the about file
+  projects        list projects  (open &lt;name&gt; to open one)
+  experience      work history
+  skills          tech stack
+  neofetch        system info
+  contact         how to reach me
+  theme &lt;color&gt;   lime · cyan · orange · pink
+  clear           clear the screen
+<i>psst: try "sudo hire daksh"</i>`,
+   whoami:()=>`Daksh Mainee — CS &amp; AI @ Penn State (Dec 2027).
+I build AI agents, evaluation pipelines and full-stack products.`,
+   ls:()=>`<em>projects/</em>  <em>experience/</em>  about.txt  contact.eml`,
+   'cat about.txt':()=>{open('about');return '<i>opened about.txt</i>'},
+   projects:()=>projects.map(p=>`<em>${p.name.padEnd(12)}</em>${esc(p.kind)}`).join('\n')+`\n<i>type "open iko" (or dormscape, f1, acadia, minios)</i>`,
+   experience:()=>jobs.map(j=>`<em>${j.co.padEnd(11)}</em>${esc(j.role)} <i>· ${j.when}</i>`).join('\n'),
+   skills:()=>Object.entries(skills).map(([k,v])=>`<em>${k.padEnd(11)}</em>${esc(v)}`).join('\n'),
+   neofetch:()=>`<em>   ▄▄▄▄▄▄▄   </em>  <em>daksh</em>@<em>dakshos</em>
+<em>  █ ▀▄ ▄▀ █  </em>  -------------
+<em>  █  ███  █  </em>  <em>OS</em>       DakshOS 27.12 (Penn State build)
+<em>  █ ▄▀ ▀▄ █  </em>  <em>Role</em>     Software engineer · applied AI
+<em>   ▀▀▀▀▀▀▀   </em>  <em>Shell</em>    python, typescript, c
+               <em>Agents</em>   9 brands served (Tilesbay)
+               <em>Evals</em>    70% → 88% grading accuracy (ACADIA)
+               <em>Status</em>   open to Summer 2027 internships`,
+   contact:()=>`email     <em>${EMAIL}</em>
+linkedin  linkedin.com/in/daksh-mainee16
+github    github.com/dakee16
+<i>type "open contact" to open Mail</i>`,
+   'sudo hire daksh':()=>{setTimeout(()=>{print('<em>✓ access granted.</em> Opening Mail…');open('contact')},900);return '[sudo] password for recruiter: ********'},
+   sudo:()=>'<u>daksh is not in the sudoers file.</u> Try "sudo hire daksh".',
+   clear:()=>{out.innerHTML='';return null},
+   exit:()=>{setTimeout(()=>{wins.terminal?.querySelector('.c').click()},300);return 'logout'},
+   date:()=>esc(new Date().toString())
+  };
+  const alias={iko:0,dormscape:1,f1:2,'f1 pit wall':2,pitwall:2,acadia:3,minios:4};
+  const run=raw=>{
+    const c=raw.trim().toLowerCase().replace(/\s+/g,' ');if(!c)return;
+    print(`<em>daksh@dakshos ~ %</em> ${esc(raw)}`);
+    if(c.startsWith('open ')){const n=c.slice(5);if(n in alias){open('projects',alias[n]);print(`<i>opened ${esc(n)}</i>`);return}if(apps[n]){open(n);print(`<i>opened ${esc(n)}</i>`);return}print(`<u>open: no such app or project: ${esc(n)}</u>`);return}
+    if(c.startsWith('theme ')){const m={lime:ACCS[0],cyan:ACCS[1],orange:ACCS[2],pink:ACCS[3]}[c.slice(6)];if(m){setAcc(m);print('<em>theme updated</em>')}else print('<u>try: lime, cyan, orange or pink</u>');return}
+    const f=cmds[c];const r=f?f():`<u>command not found: ${esc(c)}</u>  <i>type "help"</i>`;if(r!=null)print(r);
+  };
+  el.querySelector('form').onsubmit=e=>{e.preventDefault();const v=inp.value;if(v.trim()){hist.push(v);hi=hist.length}inp.value='';run(v)};
+  inp.addEventListener('keydown',e=>{if(e.key==='ArrowUp'&&hi>0){inp.value=hist[--hi];e.preventDefault()}if(e.key==='ArrowDown'){hi=Math.min(hist.length,hi+1);inp.value=hist[hi]||''}});
+  box.addEventListener('click',()=>{if(!getSelection().toString())inp.focus()});
+  print(`<em>DakshOS 27.12</em> · last login: just now
+Type <em>help</em> to see what you can do.`);
+  if(!mobile())setTimeout(()=>inp.focus(),60);
+}
+
+/* Daksh-bot: scripted, answers only from the resume */
+const KB=[
+[/^(hi|hey|hello|yo|sup)\b/,"Hey! I'm Daksh-bot. Ask me about Daksh's projects, AI work, experience or availability."],
+[/iko|trip|travel|whatsapp/,"Iko is Daksh's AI group-trip planner. It privately collects everyone's dates and budget, ranks 3 trip plans with live flight search, and lets the group vote, book and split costs from one link. Claude writes the explanations, but a validation layer checks every price against computed facts, so nothing is hallucinated. It has 140+ tests."],
+[/dorm/,"Dormscape is a live, collaborative 2D/3D dorm planner Daksh founded. It covers 100+ schools, and roommates can design the same room together in real time. Built with Next.js, Supabase, Konva.js and Stripe."],
+[/f1|formula|race|pit|lap/,"F1 Pit Wall is a live 3D race-analytics site. Its XGBoost models were trained on 11,000+ real laps to predict lap times and total race time. Daksh is also Director of Events for the Formula 1 Club at Penn State."],
+[/acadia|tutor|research|sigcse|grading/,"ACADIA is a multi-agent AI tutor Daksh co-built. It's now used for assignments in a Penn State CS course. Its 4-tier grading pipeline raised accuracy from 70% to 88%, and its poster was accepted to SIGCSE Virtual 2026."],
+[/minios|kernel|operating system|risc|systems/,"MiniOS is an OS kernel Daksh wrote from scratch in C for RISC-V, with a 4-level page table, 4GB identity mapping and syscalls for user/kernel mode transitions."],
+[/\bey\b|ernst|audit/,"At EY (May–Aug 2026) Daksh shipped a self-audit tool that's live on the EY Infinity platform, built on a 6-module Python ETL pipeline with 110 pytest cases."],
+[/tilesbay|premiere|magento|brand/,"At Tilesbay (Sep–Dec 2025) Daksh was Lead Developer & Technical Administrator. He shipped a production AI agent on the Claude API for 9 brands, built a support platform across 9 Magento stores, and ran the Linux infrastructure."],
+[/accenture|mern/,"At Accenture (Jun–Aug 2025) Daksh built a real-time MERN collaboration platform, cut API latency by 25% and integrated an AI chatbot that cut response time by 40%."],
+[/\bai\b|agent|llm|eval|claude|openai|\bml\b|machine/,"AI is Daksh's focus: production agents with tool use (Tilesbay, 9 brands), LLM evaluation (ACADIA, 70% → 88%), guardrails against hallucination (Iko), and classic ML (XGBoost on 11,000+ F1 laps)."],
+[/project|built|build|portfolio|made/,"Daksh's main projects: Iko (AI trip planner), Dormscape (live 2D/3D dorm planner, 100+ schools), F1 Pit Wall (race analytics + ML), ACADIA (AI tutor used in a Penn State course) and MiniOS (OS kernel in C). Ask about any of them."],
+[/experience|intern\b|job|worked|career/,"Experience: EY (Client Technology Intern, 2026), Tilesbay (Lead Developer, 2025), Penn State (Undergraduate Researcher, 2026–now) and Accenture (Full Stack Intern, 2025)."],
+[/skill|stack|language|tech|know/,"Languages: Python, TypeScript, JavaScript, Java, C, SQL. Web: React, Next.js, Node.js, FastAPI. AI: Claude & OpenAI APIs, Ollama, agents, evals. Data & infra: PostgreSQL, Supabase, Docker, Linux, Vercel."],
+[/school|study|educat|penn|gpa|degree|major|graduat/,"Daksh studies Computer Science and Artificial Intelligence at Penn State, graduating December 2027, with a 3.50 GPA and 5 semesters on the Dean's List."],
+[/hire|internship|available|summer|2027|open to|looking/,"Yes, Daksh is open to Summer 2027 internships in software engineering and applied AI, ideally in New York, California or Atlanta. Want his contact details?"],
+[/contact|email|reach|linkedin|github|talk/,"Email: "+EMAIL+"\nLinkedIn: linkedin.com/in/daksh-mainee16\nGitHub: github.com/dakee16\nOpening Mail for you now."],
+[/hobby|fun|club|free time|outside/,"Outside class, Daksh is Director of Events for the Formula 1 Club at Penn State. He built the club's website and fantasy league too."],
+[/who|about|tell me|yourself|daksh/,"Daksh Mainee is a CS & AI student at Penn State (Dec 2027) who builds AI agents, evaluation pipelines and full-stack products. He's shipped AI at EY and Tilesbay, and his AI tutor is used in a real Penn State course."],
+[/thank|cool|nice|great|awesome/,"Glad you like it! If you're hiring, the fastest path is "+EMAIL+"."]
+];
+const answer=q=>{q=q.toLowerCase();for(const[r,a]of KB)if(r.test(q))return a;return "I only know what's on Daksh's resume, so I can't answer that one. Try asking about his projects, AI work, experience or availability."};
+function botInit(el){
+  const log=el.querySelector('.log'),inp=el.querySelector('input'),sg=el.querySelector('.sugg');
+  const add=(t,who)=>{const m=document.createElement('div');m.className='msg '+who;m.textContent=t;log.appendChild(m);log.scrollTop=log.scrollHeight;return m};
+  const ask=q=>{if(!q.trim())return;add(q,'u');const ty=add('typing…','b typing');
+    setTimeout(()=>{ty.remove();const a=answer(q),m=add('','b');
+      if(reduce)m.textContent=a;else{let i=0;const tk=setInterval(()=>{m.textContent=a.slice(0,i+=3);log.scrollTop=log.scrollHeight;if(i>=a.length)clearInterval(tk)},14)}
+      if(/contact|email|reach/.test(q.toLowerCase()))setTimeout(()=>open('contact'),1200)},520)};
+  ['What has he built?','Tell me about his AI work','Is he open to internships?','How do I contact him?'].forEach(s=>{const b=document.createElement('button');b.type='button';b.textContent=s;b.onclick=()=>ask(s);sg.appendChild(b)});
+  el.querySelector('form').onsubmit=e=>{e.preventDefault();ask(inp.value);inp.value=''};
+  add("Hi, I'm Daksh-bot. Ask me anything about Daksh's work, or tap a suggestion below.",'b');
+}
+
+/* spotlight */
+const sp=$('#spot'),si=$('#spot-in'),sl=$('#spot-list');let sel=0,items=[];
+const index=[...Object.entries(apps).map(([id,a])=>({n:a.label||a.t,sub:a.ext?'Link':'App',ic:a.ic,tl:a.tile,go:()=>open(id)})),
+ ...projects.map((p,i)=>({n:p.name,sub:'Project',ic:'folder',tl:'t-acc',go:()=>open('projects',i)})),
+ ...jobs.map(j=>({n:j.co+' · '+j.role,sub:'Experience',ic:'brief',tl:'t-chrome',go:()=>open('experience')}))];
+function renderSpot(){const q=si.value.toLowerCase().trim();items=index.filter(x=>!q||x.n.toLowerCase().includes(q)||x.sub.toLowerCase().includes(q)).slice(0,8);sel=Math.min(sel,Math.max(0,items.length-1));
+ sl.innerHTML=items.length?items.map((x,i)=>`<li data-i="${i}" class="${i===sel?'sel':''}"><span class="tile ${x.tl}">${I[x.ic]}</span>${esc(x.n)}<small>${x.sub}</small></li>`).join(''):'<li>No results. Try “iko” or “terminal”.</li>'}
+function spot(on){sp.classList.toggle('on',on);if(on){si.value='';sel=0;renderSpot();si.focus()}}
+si.oninput=()=>{sel=0;renderSpot()};
+si.onkeydown=e=>{if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);renderSpot();e.preventDefault()}if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);renderSpot();e.preventDefault()}if(e.key==='Enter'&&items[sel]){spot(false);items[sel].go()}};
+sl.onclick=e=>{const li=e.target.closest('li[data-i]');if(li){spot(false);items[+li.dataset.i].go()}};
+sp.onclick=e=>{if(e.target===sp)spot(false)};
+$('#spot-btn').onclick=()=>spot(true);
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();spot(!sp.classList.contains('on'))}if(e.key==='Escape')spot(false)});
+
+/* clock */
+const clk=$('#clock'),wc=$('#wclock'),wd=$('#wdate');const tick=()=>{const d=new Date();clk.textContent=d.toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});wc.textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});wd.textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})};tick();setInterval(tick,10000);
+
+/* 3D scene: chrome "DM" monogram with one accent ring */
+function wallpaper(){
+  if(!window.THREE)return;const cv=$('#gl');let R;
+  try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}catch(e){return}
+  R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;R.outputEncoding=THREE.sRGBEncoding;
+  const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(30,1,.1,100);C.position.set(0,0,12);
+  const ec=document.createElement('canvas');ec.width=1024;ec.height=512;const g=ec.getContext('2d');
+  const paintEnv=()=>{const bg=g.createLinearGradient(0,0,0,512);bg.addColorStop(0,'#62667a');bg.addColorStop(.45,'#16171e');bg.addColorStop(.55,'#0b0b0f');bg.addColorStop(1,'#2c2e37');g.fillStyle=bg;g.fillRect(0,0,1024,512);
+    const box=(x,y,w,h,c,b)=>{g.save();g.filter=`blur(${b}px)`;g.fillStyle=c;g.fillRect(x,y,w,h);g.restore()};
+    box(0,170,1024,150,'#2e313c',50);box(40,30,380,110,'#fff',6);box(560,20,320,90,'#f2f4ff',8);box(0,226,1024,12,'#fff',4);box(420,300,420,24,acc,10);box(30,350,220,40,'#9fb4ff',14);box(880,160,110,210,'#fff',10)};
+  const pm=new THREE.PMREMGenerator(R);let envRT=null;
+  const buildEnv=()=>{paintEnv();const t=new THREE.CanvasTexture(ec);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;const nx=pm.fromEquirectangular(t);S.environment=nx.texture;if(envRT)envRT.dispose();envRT=nx;t.dispose()};
+  buildEnv();
+  const chrome=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:.07});
+  const opts={depth:.55,bevelEnabled:true,bevelThickness:.09,bevelSize:.07,bevelSegments:6,curveSegments:40};
+  /* letter D */
+  const D=new THREE.Shape();D.moveTo(0,0);D.lineTo(.6,0);D.absarc(.6,1,1,-Math.PI/2,Math.PI/2,false);D.lineTo(0,2);D.lineTo(0,0);
+  const hole=new THREE.Path();hole.moveTo(.44,.44);hole.lineTo(.6,.44);hole.absarc(.6,1,.56,-Math.PI/2,Math.PI/2,false);hole.lineTo(.44,1.56);hole.lineTo(.44,.44);D.holes.push(hole);
+  /* letter M */
+  const M=new THREE.Shape();[[0,0],[.44,0],[.44,1.2],[1,.42],[1.56,1.2],[1.56,0],[2,0],[2,2],[1.58,2],[1,1.16],[.42,2],[0,2]].forEach(([x,y],k)=>k?M.lineTo(x,y):M.moveTo(x,y));
+  const mono=new THREE.Group();
+  const dm=new THREE.Mesh(new THREE.ExtrudeGeometry(D,opts),chrome);dm.position.x=-1.95;mono.add(dm);
+  const mm=new THREE.Mesh(new THREE.ExtrudeGeometry(M,opts),chrome);mm.position.x=-.05;mono.add(mm);
+  mono.children.forEach(m=>m.geometry.translate(0,-1,-opts.depth/2));
+  const ringM=new THREE.MeshStandardMaterial({color:acc,metalness:.5,roughness:.25,emissive:acc,emissiveIntensity:.55});
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.85,.045,24,220),ringM);ring.rotation.set(1.2,.25,0);
+  const rig=new THREE.Group();rig.add(mono,ring);S.add(rig);
+  S.add(new THREE.AmbientLight(0xffffff,.15));const kl=new THREE.PointLight(acc,1.4,10);kl.position.set(-3,-2,3);S.add(kl);
+  onAcc=c=>{ringM.color.set(c);ringM.emissive.set(c);kl.color.set(c);buildEnv();R.render(S,C)};
+
+  let w=0,h=0;
+  const size=()=>{w=innerWidth;h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix();
+    if(w>760){const visW=2*Math.tan(C.fov*Math.PI/360)*12*C.aspect;rig.position.set(((346-120)/2)/w*visW,.15,0);rig.scale.setScalar(.85)}
+    else{rig.position.set(0,-2.4,0);rig.scale.setScalar(.62)}
+    R.render(S,C)};
+  addEventListener('resize',size);
+
+  /* drag to turn it, click for a full spin */
+  let yaw=0,drag=null,moved=0,spin=0,mx=0,my=0,tx=0,ty=0;
+  addEventListener('pointermove',e=>{tx=e.clientX/innerWidth-.5;ty=e.clientY/innerHeight-.5},{passive:true});
+  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,yaw};moved=0;cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{if(drag){const dx=e.clientX-drag.x;moved=Math.max(moved,Math.abs(dx));yaw=drag.yaw+dx*.01}});
+  cv.addEventListener('pointerup',()=>{if(drag&&moved<6)spin+=Math.PI*2;drag=null});
+  const t0=performance.now();
+  const frame=now=>{const t=(now-t0)/1000;
+    if(wallOn&&!document.hidden){
+      mx+=(tx-mx)*.05;my+=(ty-my)*.05;
+      if(!drag){yaw+=(0-yaw)*.02;const ds=spin*.06;spin-=ds;yaw+=ds}
+      mono.rotation.y=yaw+Math.sin(t*.6)*.35+mx*.6;mono.rotation.x=my*.35;
+      mono.position.y=Math.sin(t*1.1)*.12;
+      ring.rotation.z=t*.3;ring.rotation.x=1.2+Math.sin(t*.5)*.08;
+      R.render(S,C)}
+    requestAnimationFrame(frame)};
+  size();
+  if(!reduce)requestAnimationFrame(frame);
+}
+wallpaper();
+
+/* boot */
+const bootEl=$('#boot'),blog=$('#blog'),pbar=$('#pbar');let booted=false;
+function start(){
+  if(booted)return;booted=true;bootEl.classList.add('out');setTimeout(()=>bootEl.remove(),600);
+  setTimeout(()=>toast('Welcome to DakshOS','Open any app on the desktop, or click here to meet Daksh.','user','t-chrome',()=>open('welcome')),900);
+  setTimeout(()=>toast('Daksh-bot','Ask me anything about Daksh, or press Ctrl K to search.','bot','t-acc',()=>open('bot')),3200);
+}
+bootEl.onclick=start;
+if(reduce||store.get('booted',false))start();
+else{
+  const lines=['mounting /projects … <em>5 found</em>','loading agents … <em>ok</em>','running evals … <em>88% ✓</em>','checking status … <em>open to internships</em>'];
+  lines.forEach((l,i)=>setTimeout(()=>{if(booted)return;blog.innerHTML+=l+'\n';pbar.style.width=((i+1)/lines.length*100)+'%'},280+i*380));
+  setTimeout(()=>{store.set('booted',true);start()},280+lines.length*380+350);
+}
+}
+</script>
+</body>
+</html>
